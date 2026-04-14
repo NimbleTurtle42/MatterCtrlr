@@ -1,0 +1,38 @@
+# Python
+__pycache__/
+*.py[cod]
+*.pyo
+.venv/
+venv/
+*.egg-info/
+
+# Node
+node_modules/
+
+# Matter fabric storage (contains cryptographic keys — never commit)
+matter-storage/
+matter-storage-test/
+
+# Logs
+app.log
+*.log
+Importantlogs.txt
+check_mdns_results.txt
+
+# Personal state
+devices.json
+schedule.json
+AI_STATE.md
+
+# Generated startup shortcut (contains absolute local path)
+*.vbs
+
+# Large SDK directory
+connectedhomeip-1.5.0.1/
+
+# Claude Code local settings
+.claude/
+
+# OS
+.DS_Store
+Thumbs.db

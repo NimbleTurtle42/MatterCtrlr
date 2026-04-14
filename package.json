@@ -1,0 +1,13 @@
+{
+  "name": "matter-bridge",
+  "version": "1.0.0",
+  "description": "matter.js bridge for MatterCtrlr Flet app",
+  "type": "module",
+  "scripts": {
+    "install-deps": "npm install"
+  },
+  "dependencies": {
+    "@matter/nodejs": "^0.11.0",
+    "@matter/main": "^0.11.0"
+  }
+}

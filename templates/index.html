@@ -1,0 +1,1750 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Matter Hub Controller</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com"/>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet"/>
+  <style>
+    /* ── Reset & Base ──────────────────────────────────────────────── */
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    :root {
+      --bg:       #0D0D0F;
+      --sidebar:  #111115;
+      --card:     #1A1A22;
+      --border:   #2A2A38;
+      --cyan:     #00E5FF;
+      --cyan-dim: rgba(0,229,255,.18);
+      --white:    #FFFFFF;
+      --w70:      rgba(255,255,255,.70);
+      --w40:      rgba(255,255,255,.40);
+      --w15:      rgba(255,255,255,.10);
+      --red:      #FF4D6A;
+      --green:    #00E676;
+      --amber:    #FFB300;
+      --font:     'Inter', sans-serif;
+    }
+    html, body { height: 100%; overflow: hidden; }
+    body {
+      font-family: var(--font);
+      background: var(--bg);
+      color: var(--white);
+      display: flex;
+      height: 100vh;
+    }
+
+    /* ── Scrollbar ─────────────────────────────────────────────────── */
+    ::-webkit-scrollbar { width: 4px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 2px; }
+
+    /* ── Sidebar ───────────────────────────────────────────────────── */
+    #sidebar {
+      width: 250px;
+      min-width: 250px;
+      background: var(--sidebar);
+      border-right: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+    .sidebar-logo {
+      padding: 24px 20px 18px;
+      border-bottom: 1px solid var(--border);
+    }
+    .sidebar-logo h1 {
+      font-size: 16px;
+      font-weight: 700;
+      letter-spacing: .08em;
+      color: var(--cyan);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .sidebar-logo h1 svg { flex-shrink: 0; }
+    .badge {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      margin-top: 6px;
+      font-size: 11px;
+      color: var(--w40);
+    }
+    .badge-dot {
+      width: 6px; height: 6px;
+      border-radius: 50%;
+      background: var(--green);
+      flex-shrink: 0;
+    }
+    .badge-dot.warn { background: var(--amber); }
+
+    .sidebar-section {
+      padding: 14px 20px 6px;
+      display: flex;
+      align-items: center;
+    }
+    .sidebar-section span {
+      font-size: 10px;
+      font-weight: 700;
+      letter-spacing: .1em;
+      color: var(--w40);
+      flex: 1;
+    }
+    .icon-btn {
+      background: none;
+      border: none;
+      cursor: pointer;
+      color: var(--w40);
+      padding: 4px;
+      border-radius: 6px;
+      display: flex;
+      align-items: center;
+      transition: color .15s, background .15s;
+    }
+    .icon-btn:hover { color: var(--white); background: var(--w15); }
+
+    /* ── Device card dot menu ──────────────────────────────────────── */
+    .card-menu-wrap {
+      position: relative;
+      flex-shrink: 0;
+    }
+    .card-menu-btn {
+      background: none;
+      border: none;
+      cursor: pointer;
+      color: var(--w40);
+      padding: 4px 5px;
+      border-radius: 6px;
+      display: flex;
+      align-items: center;
+      opacity: 0;
+      transition: opacity .15s, color .15s, background .15s;
+    }
+    .device-card:hover .card-menu-btn,
+    .card-menu-btn:focus,
+    .card-menu-btn.open { opacity: 1; }
+    .card-menu-btn:hover { color: var(--white); background: var(--w15); }
+    .card-popup {
+      display: none;
+      position: absolute;
+      right: 0; top: calc(100% + 4px);
+      background: #222232;
+      border: 1px solid var(--border);
+      border-radius: 9px;
+      padding: 4px;
+      z-index: 50;
+      min-width: 130px;
+      box-shadow: 0 8px 24px rgba(0,0,0,.5);
+    }
+    .card-popup.open { display: block; }
+    .popup-item {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 8px 12px;
+      border-radius: 6px;
+      font-size: 12px;
+      font-weight: 500;
+      color: var(--w70);
+      cursor: pointer;
+      border: none;
+      background: none;
+      width: 100%;
+      font-family: var(--font);
+      text-align: left;
+      transition: background .15s, color .15s;
+    }
+    .popup-item:hover { background: var(--w15); color: var(--white); }
+    .popup-item.danger { color: var(--red); }
+    .popup-item.danger:hover { background: rgba(255,77,106,.12); color: var(--red); }
+
+    /* ── Rename / confirm modals ───────────────────────────────────── */
+    #rename-overlay, #confirm-overlay {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(0,0,0,.7);
+      z-index: 110;
+      align-items: center;
+      justify-content: center;
+    }
+    #rename-overlay.open, #confirm-overlay.open { display: flex; }
+    .mini-modal {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 24px;
+      width: 100%;
+      max-width: 360px;
+      box-shadow: 0 20px 60px rgba(0,0,0,.6);
+    }
+    .mini-modal h3 {
+      font-size: 15px;
+      font-weight: 700;
+      margin-bottom: 16px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .mini-modal h3 svg { color: var(--cyan); }
+    #confirm-overlay .mini-modal h3 svg { color: var(--red); }
+    .mini-modal p { font-size: 13px; color: var(--w70); margin-bottom: 20px; line-height: 1.5; }
+
+    #device-list {
+      flex: 1;
+      overflow-y: auto;
+      padding: 6px 12px;
+    }
+    .device-card {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 12px 14px;
+      border-radius: 10px;
+      cursor: pointer;
+      border: 1px solid transparent;
+      transition: background .2s, border-color .2s;
+      margin-bottom: 4px;
+    }
+    .device-card:hover { background: var(--w15); }
+    .device-card.active {
+      background: var(--w15);
+      border-color: var(--cyan-dim);
+    }
+    .dev-dot {
+      width: 8px; height: 8px;
+      border-radius: 50%;
+      flex-shrink: 0;
+    }
+    .dev-info { flex: 1; min-width: 0; }
+    .dev-name {
+      font-size: 13px;
+      font-weight: 600;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .dev-status { font-size: 11px; margin-top: 1px; }
+    .dev-icon { color: var(--w40); }
+
+    .empty-state {
+      text-align: center;
+      padding: 32px 16px;
+      color: var(--w40);
+      font-size: 12px;
+      line-height: 1.6;
+    }
+    .empty-state svg { opacity: .4; margin-bottom: 10px; }
+
+    .sidebar-footer { padding: 14px 16px; }
+    .add-btn {
+      width: 100%;
+      padding: 11px;
+      background: var(--cyan);
+      border: none;
+      border-radius: 10px;
+      color: #000;
+      font-family: var(--font);
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: .06em;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      transition: opacity .2s, transform .1s;
+    }
+    .add-btn:hover { opacity: .88; }
+    .add-btn:active { transform: scale(.97); }
+
+    /* ── Main area ─────────────────────────────────────────────────── */
+    #main {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      background: var(--bg);
+    }
+
+    /* ── Tab bar ───────────────────────────────────────────────────── */
+    #tab-bar {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      padding: 8px 12px;
+      background: var(--sidebar);
+      border-bottom: 1px solid var(--border);
+    }
+    .tab-btn {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      padding: 9px 20px;
+      border: none;
+      border-radius: 8px;
+      background: transparent;
+      color: var(--w70);
+      font-family: var(--font);
+      font-size: 12px;
+      font-weight: 600;
+      letter-spacing: .06em;
+      cursor: pointer;
+      transition: background .18s, color .18s;
+    }
+    .tab-btn:hover { background: var(--w15); color: var(--white); }
+    .tab-btn.active { background: var(--w15); color: var(--white); }
+    #dev-label {
+      margin-left: auto;
+      font-size: 13px;
+      color: var(--w70);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      max-width: 200px;
+    }
+
+    /* ── Views ─────────────────────────────────────────────────────── */
+    .view { display: none; flex: 1; overflow-y: auto; }
+    .view.active { display: flex; }
+
+    /* ── Control view ──────────────────────────────────────────────── */
+    #view-control {
+      flex-direction: row;
+      overflow: hidden;
+    }
+
+    /* Left pane — orb + power */
+    #ctrl-left {
+      flex: 3;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 0;
+      padding: 40px 20px;
+      border-right: 1px solid var(--border);
+    }
+    #orb {
+      width: 180px;
+      height: 180px;
+      border-radius: 50%;
+      background: var(--card);
+      transition: background .6s ease-in-out, box-shadow .6s ease-in-out;
+      margin-bottom: 36px;
+    }
+    #orb.on {
+      box-shadow: 0 0 80px 20px var(--orb-color, var(--cyan));
+    }
+    #power-btn {
+      width: 100px;
+      height: 100px;
+      border-radius: 50%;
+      background: transparent;
+      border: 2px solid var(--border);
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: background .25s, border-color .25s, transform .1s;
+      color: var(--w40);
+      margin-bottom: 18px;
+    }
+    #power-btn:hover { transform: scale(1.06); }
+    #power-btn.on {
+      background: rgba(0,229,255,.15);
+      border-color: var(--cyan);
+      color: var(--cyan);
+    }
+    #power-btn:active { transform: scale(.96); }
+    #status-label {
+      font-size: 20px;
+      font-weight: 700;
+      color: var(--w40);
+      letter-spacing: .04em;
+      margin-bottom: 4px;
+    }
+    #status-label.on { color: var(--cyan); }
+    #conn-label {
+      font-size: 12px;
+      color: var(--w40);
+      height: 16px;
+    }
+
+    /* Right pane — sliders + palette */
+    #ctrl-right {
+      flex: 2;
+      padding: 32px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 28px;
+    }
+    .ctrl-section-label {
+      font-size: 10px;
+      font-weight: 700;
+      letter-spacing: .12em;
+      color: var(--w40);
+      margin-bottom: 12px;
+    }
+    .slider-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      color: var(--w40);
+    }
+    input[type=range] {
+      flex: 1;
+      -webkit-appearance: none;
+      height: 4px;
+      border-radius: 2px;
+      background: var(--border);
+      outline: none;
+      cursor: pointer;
+    }
+    input[type=range]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      width: 16px;
+      height: 16px;
+      border-radius: 50%;
+      background: var(--cyan);
+      cursor: pointer;
+      transition: transform .1s;
+    }
+    input[type=range]::-webkit-slider-thumb:hover { transform: scale(1.2); }
+
+    /* Color temperature slider — gradient track from cool (left) to warm (right) */
+    #ct-slider::-webkit-slider-runnable-track {
+      background: linear-gradient(to right, #B3CCFF, #FFFFFF, #FFD080);
+      height: 4px;
+      border-radius: 2px;
+    }
+    #ct-slider::-webkit-slider-thumb { background: #FFFFFF; border: 2px solid rgba(0,0,0,.2); }
+    .ct-labels {
+      display: flex;
+      justify-content: space-between;
+      font-size: 10px;
+      color: var(--w40);
+      margin-top: 5px;
+      letter-spacing: .03em;
+    }
+
+    .palette {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 10px;
+    }
+    .swatch {
+      width: 100%;
+      aspect-ratio: 1;
+      border-radius: 50%;
+      cursor: pointer;
+      border: 2px solid rgba(255,255,255,.1);
+      transition: transform .15s, border-color .15s;
+      position: relative;
+    }
+    .swatch:hover { transform: scale(1.15); border-color: rgba(255,255,255,.4); }
+    .swatch.selected {
+      border-color: var(--white);
+      box-shadow: 0 0 12px 3px var(--swatch-color);
+    }
+    .swatch-label {
+      position: absolute;
+      bottom: -18px;
+      left: 50%;
+      transform: translateX(-50%);
+      font-size: 9px;
+      color: var(--w40);
+      white-space: nowrap;
+    }
+    .swatch-wrap { position: relative; padding-bottom: 22px; }
+
+    .info-box {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 14px;
+      font-size: 12px;
+      color: var(--w40);
+      line-height: 1.6;
+      display: flex;
+      gap: 10px;
+      align-items: flex-start;
+    }
+    .info-box svg { flex-shrink: 0; margin-top: 1px; }
+
+    /* ── Schedule view ─────────────────────────────────────────────── */
+    #view-schedule {
+      flex-direction: column;
+      padding: 36px;
+      gap: 20px;
+    }
+    .schedule-header { display: flex; align-items: center; gap: 14px; }
+    .schedule-header h2 { font-size: 20px; font-weight: 700; }
+    .schedule-header p { font-size: 13px; color: var(--w40); }
+
+    .auto-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 16px 18px;
+      display: flex;
+      align-items: center;
+      gap: 16px;
+    }
+    .auto-icon {
+      width: 44px;
+      height: 44px;
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+    .auto-info { flex: 1; }
+    .auto-name { font-size: 14px; font-weight: 600; }
+    .auto-sub  { font-size: 12px; color: var(--w40); margin-top: 2px; }
+    .toggle {
+      position: relative;
+      width: 44px;
+      height: 24px;
+      cursor: pointer;
+    }
+    .toggle input { opacity: 0; width: 0; height: 0; }
+    .toggle-slider {
+      position: absolute;
+      inset: 0;
+      background: var(--border);
+      border-radius: 12px;
+      transition: background .2s;
+    }
+    .toggle-slider::before {
+      content: '';
+      position: absolute;
+      width: 18px; height: 18px;
+      left: 3px; top: 3px;
+      border-radius: 50%;
+      background: var(--white);
+      transition: transform .2s;
+    }
+    .toggle input:checked + .toggle-slider { background: var(--cyan); }
+    .toggle input:checked + .toggle-slider::before { transform: translateX(20px); }
+
+    .hint-card {
+      background: var(--card);
+      border: 1px solid rgba(0,229,255,.25);
+      border-radius: 12px;
+      padding: 18px;
+      font-size: 12px;
+      color: var(--w40);
+      line-height: 1.7;
+    }
+    .hint-card strong { color: var(--cyan); }
+
+    /* ── Modal ─────────────────────────────────────────────────────── */
+    #modal-overlay {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(0,0,0,.7);
+      z-index: 100;
+      align-items: center;
+      justify-content: center;
+    }
+    #modal-overlay.open { display: flex; }
+    #modal {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 28px;
+      width: 100%;
+      max-width: 440px;
+      box-shadow: 0 24px 80px rgba(0,0,0,.6);
+    }
+    #modal h2 {
+      font-size: 17px;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 6px;
+      color: var(--white);
+    }
+    #modal h2 svg { color: var(--cyan); }
+    .modal-hint {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 12px;
+      font-size: 12px;
+      color: var(--w40);
+      line-height: 1.65;
+      margin: 14px 0;
+    }
+    .field-group { margin-bottom: 14px; }
+    .field-group label {
+      display: block;
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--w40);
+      letter-spacing: .05em;
+      margin-bottom: 6px;
+    }
+    .field-group input {
+      width: 100%;
+      padding: 10px 14px;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      color: var(--white);
+      font-family: var(--font);
+      font-size: 13px;
+      outline: none;
+      transition: border-color .2s;
+    }
+    .field-group input:focus { border-color: var(--cyan); }
+
+    #modal-status {
+      font-size: 12px;
+      min-height: 18px;
+      margin-bottom: 16px;
+    }
+    .modal-actions {
+      display: flex;
+      justify-content: flex-end;
+      gap: 10px;
+    }
+    .btn-ghost {
+      padding: 9px 18px;
+      background: transparent;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      color: var(--w70);
+      font-family: var(--font);
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: border-color .2s, color .2s;
+    }
+    .btn-ghost:hover { border-color: var(--w40); color: var(--white); }
+    .btn-primary {
+      padding: 9px 22px;
+      background: var(--cyan);
+      border: none;
+      border-radius: 8px;
+      color: #000;
+      font-family: var(--font);
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: opacity .2s;
+    }
+    .btn-primary:hover { opacity: .88; }
+    .btn-primary:disabled { opacity: .4; cursor: not-allowed; }
+
+    /* ── Toast ─────────────────────────────────────────────────────── */
+    #toast {
+      position: fixed;
+      bottom: 24px;
+      left: 50%;
+      transform: translateX(-50%) translateY(80px);
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px 22px;
+      font-size: 13px;
+      color: var(--white);
+      z-index: 200;
+      transition: transform .3s ease-out, opacity .3s;
+      opacity: 0;
+      pointer-events: none;
+      white-space: nowrap;
+    }
+    #toast.show { transform: translateX(-50%) translateY(0); opacity: 1; }
+    #toast.error { border-color: var(--red); color: var(--red); }
+
+    /* ── Spinner ───────────────────────────────────────────────────── */
+    .spinner {
+      display: inline-block;
+      width: 14px; height: 14px;
+      border: 2px solid var(--border);
+      border-top-color: var(--cyan);
+      border-radius: 50%;
+      animation: spin .7s linear infinite;
+      vertical-align: middle;
+      margin-right: 6px;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    /* ── Schedule view ─────────────────────────────────────────────── */
+    #view-schedule { flex-direction: column; padding: 28px 32px; gap: 22px; overflow-y: auto; }
+
+    .sched-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+    .sched-header h2 { font-size: 18px; font-weight: 700; }
+    .sched-header p  { font-size: 12px; color: var(--w40); margin-top: 2px; }
+
+    /* ── Timeline bar ──────────────────────────────────────────────── */
+    .timeline-wrap {
+      position: relative;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 16px 16px 10px;
+    }
+    .timeline-bar {
+      position: relative;
+      height: 28px;
+      border-radius: 6px;
+      overflow: visible;
+      background: var(--border);
+    }
+    .timeline-gradient {
+      position: absolute;
+      inset: 0;
+      border-radius: 6px;
+    }
+    .timeline-now {
+      position: absolute;
+      top: -4px;
+      bottom: -4px;
+      width: 2px;
+      background: var(--white);
+      border-radius: 2px;
+      box-shadow: 0 0 6px rgba(255,255,255,.5);
+      pointer-events: none;
+    }
+    .timeline-dot {
+      position: absolute;
+      top: 50%;
+      transform: translate(-50%, -50%);
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      border: 2px solid rgba(255,255,255,.5);
+      cursor: default;
+      transition: transform .15s;
+    }
+    .timeline-ticks {
+      display: flex;
+      justify-content: space-between;
+      margin-top: 6px;
+      font-size: 9px;
+      color: var(--w40);
+      padding: 0 0px;
+    }
+
+    /* ── Waypoints ─────────────────────────────────────────────────── */
+    .sched-section-label {
+      font-size: 10px;
+      font-weight: 700;
+      letter-spacing: .12em;
+      color: var(--w40);
+      margin-bottom: 10px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .waypoints-list { display: flex; flex-direction: column; gap: 8px; }
+
+    .wp-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px 14px;
+      display: grid;
+      grid-template-columns: 72px 1fr 1fr 32px;
+      gap: 12px;
+      align-items: center;
+      transition: border-color .2s;
+    }
+    .wp-card:hover { border-color: rgba(0,229,255,.2); }
+
+    .wp-time input {
+      width: 68px;
+      padding: 6px 8px;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 7px;
+      color: var(--white);
+      font-family: var(--font);
+      font-size: 14px;
+      font-weight: 600;
+      text-align: center;
+      outline: none;
+      transition: border-color .2s;
+    }
+    .wp-time input:focus { border-color: var(--cyan); }
+
+    .wp-field label {
+      font-size: 9px;
+      font-weight: 700;
+      letter-spacing: .1em;
+      color: var(--w40);
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      margin-bottom: 5px;
+    }
+    .wp-ct-dot {
+      width: 10px; height: 10px;
+      border-radius: 50%;
+      flex-shrink: 0;
+      border: 1px solid rgba(255,255,255,.2);
+    }
+    .wp-field input[type=range] { width: 100%; margin: 0; }
+    .wp-field .wp-val {
+      font-size: 11px;
+      color: var(--w70);
+      text-align: right;
+      margin-top: 3px;
+    }
+
+    .wp-del {
+      background: none;
+      border: none;
+      cursor: pointer;
+      color: var(--w40);
+      padding: 6px;
+      border-radius: 6px;
+      display: flex;
+      align-items: center;
+      transition: color .15s, background .15s;
+    }
+    .wp-del:hover { color: var(--red); background: rgba(255,77,106,.12); }
+
+    .btn-add-wp {
+      width: 100%;
+      padding: 10px;
+      background: transparent;
+      border: 1px dashed var(--border);
+      border-radius: 10px;
+      color: var(--w40);
+      font-family: var(--font);
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      transition: border-color .2s, color .2s;
+    }
+    .btn-add-wp:hover { border-color: var(--cyan); color: var(--cyan); }
+
+    /* ── Options section ───────────────────────────────────────────── */
+    .sched-options { display: flex; flex-direction: column; gap: 10px; }
+    .option-row {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      padding: 12px 14px;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+    }
+    .option-info { flex: 1; }
+    .option-name { font-size: 13px; font-weight: 600; }
+    .option-sub  { font-size: 11px; color: var(--w40); margin-top: 2px; }
+
+    .startup-btn {
+      width: 100%;
+      padding: 11px;
+      background: transparent;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      color: var(--w70);
+      font-family: var(--font);
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      transition: border-color .2s, color .2s, background .2s;
+    }
+    .startup-btn:hover     { border-color: var(--cyan); color: var(--cyan); }
+    .startup-btn.installed { border-color: var(--green); color: var(--green); }
+    .startup-btn.installed:hover { border-color: var(--red); color: var(--red); background: rgba(255,77,106,.06); }
+
+    .sched-save-btn {
+      padding: 11px 28px;
+      background: var(--cyan);
+      border: none;
+      border-radius: 10px;
+      color: #000;
+      font-family: var(--font);
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: opacity .2s;
+    }
+    .sched-save-btn:hover { opacity: .88; }
+  </style>
+</head>
+<body>
+
+<!-- ══════════════════════ SIDEBAR ══════════════════════ -->
+<div id="sidebar">
+  <div class="sidebar-logo">
+    <h1>
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+        <circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.2 4.2l2.1 2.1M17.7 17.7l2.1 2.1M4.2 19.8l2.1-2.1M17.7 6.3l2.1-2.1"/>
+      </svg>
+      MATTER HUB
+    </h1>
+    <div class="badge" id="bridge-badge">
+      <div class="badge-dot warn" id="bridge-dot"></div>
+      <span id="bridge-text">Vérification…</span>
+    </div>
+  </div>
+
+  <div class="sidebar-section">
+    <span>APPAREILS</span>
+    <button class="icon-btn" title="Scanner le réseau" onclick="toast('Scan mDNS — bientôt disponible', false)">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+        <path d="M5 12.55a11 11 0 0114.08 0M1.42 9a16 16 0 0121.16 0M8.53 16.11a6 6 0 016.95 0M12 20h.01"/>
+      </svg>
+    </button>
+  </div>
+
+  <div id="device-list">
+    <div class="empty-state">
+      <svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" display="block" style="margin:0 auto 10px"><path d="M9 18h6M10 22h4M12 2a7 7 0 017 7 7 7 0 01-3.5 6.06V17H8.5v-1.94A7 7 0 015 9a7 7 0 017-7z"/></svg>
+      Aucun appareil<br>Cliquez sur + pour en ajouter un
+    </div>
+  </div>
+
+  <div class="sidebar-footer">
+    <button class="add-btn" onclick="openModal()">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+      AJOUTER UN APPAREIL
+    </button>
+  </div>
+</div>
+
+<!-- ══════════════════════ MAIN ══════════════════════════ -->
+<div id="main">
+
+  <!-- Tab bar -->
+  <div id="tab-bar">
+    <button class="tab-btn active" onclick="setTab('control', this)">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.07 4.93l-1.41 1.41M6.34 17.66l-1.41 1.41M2 12h2M20 12h2M19.07 19.07l-1.41-1.41M6.34 6.34L4.93 4.93"/></svg>
+      CONTRÔLE
+    </button>
+    <button class="tab-btn" onclick="setTab('schedule', this)">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></svg>
+      PROGRAMME
+    </button>
+    <span id="dev-label"></span>
+  </div>
+
+  <!-- ── Control view ── -->
+  <div class="view active" id="view-control">
+    <div id="ctrl-left">
+      <div id="orb"></div>
+      <button id="power-btn" onclick="togglePower()">
+        <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+          <path d="M18.36 6.64a9 9 0 11-12.73 0"/><line x1="12" y1="2" x2="12" y2="12"/>
+        </svg>
+      </button>
+      <div id="status-label">Aucun appareil</div>
+      <div id="conn-label"></div>
+    </div>
+
+    <div id="ctrl-right">
+      <div>
+        <div class="ctrl-section-label">LUMINOSITÉ</div>
+        <div class="slider-row">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2"/></svg>
+          <input type="range" id="br-slider" min="1" max="100" value="100" oninput="onBrightness(this.value)"/>
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="5"/><path d="M12 1v2M12 21v2M4.22 4.22l1.42 1.42M18.36 18.36l1.42 1.42M1 12h2M21 12h2M4.22 19.78l1.42-1.42M18.36 5.64l1.42-1.42"/></svg>
+        </div>
+        <div style="text-align:center;font-size:11px;color:var(--w70);margin-top:5px"><span id="br-val">100%</span></div>
+      </div>
+
+      <div>
+        <div class="ctrl-section-label">TEMPÉRATURE DE COULEUR</div>
+        <div class="slider-row">
+          <!-- cool / warm icons -->
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#B3CCFF" stroke-width="2" title="Froid"><path d="M12 2v20M2 12h20M4.93 4.93l14.14 14.14M19.07 4.93L4.93 19.07"/></svg>
+          <input type="range" id="ct-slider" min="154" max="370" value="262" oninput="onColorTemp(this.value)"/>
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#FFD080" stroke-width="2" title="Chaud"><circle cx="12" cy="12" r="5"/><path d="M12 1v2M12 21v2M4.22 4.22l1.42 1.42M18.36 18.36l1.42 1.42M1 12h2M21 12h2M4.22 19.78l1.42-1.42M18.36 5.64l1.42-1.42"/></svg>
+        </div>
+        <div class="ct-labels"><span>6500 K · Froid</span><span id="ct-val" style="color:var(--w70)">3846 K</span><span>2700 K · Chaud</span></div>
+      </div>
+
+      <div>
+        <div class="ctrl-section-label">COULEUR</div>
+        <div class="palette" id="palette"></div>
+      </div>
+
+      <div class="info-box" id="ctrl-hint">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+        Ajoutez une ampoule via le bouton + pour activer le contrôle réel.
+      </div>
+    </div>
+  </div>
+
+  <!-- ── Schedule view ── -->
+  <div class="view" id="view-schedule">
+
+    <!-- Header -->
+    <div class="sched-header">
+      <div>
+        <h2>PROGRAMME CIRCADIEN</h2>
+        <p>Luminosité et température progressives au fil de la journée</p>
+      </div>
+      <label class="toggle" title="Activer le programme">
+        <input type="checkbox" id="sched-enabled" onchange="onSchedEnabledChange()"/>
+        <span class="toggle-slider"></span>
+      </label>
+    </div>
+
+    <!-- Timeline -->
+    <div class="timeline-wrap">
+      <div class="timeline-bar" id="timeline-bar">
+        <div class="timeline-gradient" id="timeline-gradient"></div>
+        <div class="timeline-now" id="timeline-now"></div>
+        <!-- waypoint dots injected by JS -->
+      </div>
+      <div class="timeline-ticks">
+        <span>00</span><span>02</span><span>04</span><span>06</span><span>08</span>
+        <span>10</span><span>12</span><span>14</span><span>16</span><span>18</span>
+        <span>20</span><span>22</span><span>24</span>
+      </div>
+    </div>
+
+    <!-- Waypoints -->
+    <div>
+      <div class="sched-section-label">
+        <span>POINTS DE CONTRÔLE</span>
+      </div>
+      <div class="waypoints-list" id="waypoints-list"></div>
+      <button class="btn-add-wp" style="margin-top:8px" onclick="addWaypoint()">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+        AJOUTER UN POINT
+      </button>
+    </div>
+
+    <!-- Options -->
+    <div>
+      <div class="sched-section-label"><span>OPTIONS</span></div>
+      <div class="sched-options">
+        <div class="option-row">
+          <div class="option-info">
+            <div class="option-name">Allumer au démarrage de session</div>
+            <div class="option-sub">Allume l'ampoule et applique le programme quand le PC démarre</div>
+          </div>
+          <label class="toggle"><input type="checkbox" id="opt-startup" onchange="markDirty()"/><span class="toggle-slider"></span></label>
+        </div>
+        <div class="option-row">
+          <div class="option-info">
+            <div class="option-name">Éteindre à l'arrêt de session</div>
+            <div class="option-sub">Éteint l'ampoule quand l'application se ferme</div>
+          </div>
+          <label class="toggle"><input type="checkbox" id="opt-shutdown" onchange="markDirty()"/><span class="toggle-slider"></span></label>
+        </div>
+        <button class="startup-btn" id="startup-btn" onclick="toggleStartup()">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="23 7 13 7 13 17"/><polygon points="14 12 3 3 3 21 14 12"/></svg>
+          <span id="startup-btn-label">Installer le démarrage automatique Windows</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- Save bar -->
+    <div style="display:flex;justify-content:flex-end;padding-top:4px">
+      <button class="sched-save-btn" id="sched-save-btn" onclick="saveSchedule()">ENREGISTRER</button>
+    </div>
+
+  </div>
+</div>
+
+<!-- ══════════════════════ MODAL ══════════════════════════ -->
+<div id="modal-overlay" onclick="if(event.target===this)closeModal()">
+  <div id="modal">
+    <h2>
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10 13a5 5 0 007.54.54l3-3a5 5 0 00-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 00-7.54-.54l-3 3a5 5 0 007.07 7.07l1.71-1.71"/></svg>
+      Ajouter un appareil Matter
+    </h2>
+    <div class="modal-hint">
+      Dans <strong>Smart+</strong> → paramètres de l'ampoule → <em>Partager l'accès</em> → générez un code (valable 5 min).
+    </div>
+    <div class="field-group">
+      <label>NOM DE L'APPAREIL</label>
+      <input type="text" id="f-name" placeholder="ex. Ampoule Salon" autocomplete="off"/>
+    </div>
+    <div class="field-group">
+      <label>CODE DE CONFIGURATION</label>
+      <input type="text" id="f-code" placeholder="ex. 34970112332" inputmode="numeric" autocomplete="off"/>
+    </div>
+    <div id="modal-status"></div>
+    <div class="modal-actions">
+      <button class="btn-ghost" onclick="closeModal()">ANNULER</button>
+      <button class="btn-primary" id="pair-btn" onclick="doPair()">APPAIRER</button>
+    </div>
+  </div>
+</div>
+
+<!-- ══════════════════════ RENAME MODAL ══════════════════ -->
+<div id="rename-overlay" onclick="if(event.target===this)closeRename()">
+  <div class="mini-modal">
+    <h3>
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 4H4a2 2 0 00-2 2v14a2 2 0 002 2h14a2 2 0 002-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 013 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
+      Renommer l'appareil
+    </h3>
+    <div class="field-group">
+      <label>NOUVEAU NOM</label>
+      <input type="text" id="rename-input" placeholder="ex. Salon Principal" autocomplete="off"
+             onkeydown="if(event.key==='Enter')doRename();if(event.key==='Escape')closeRename()"/>
+    </div>
+    <div class="modal-actions">
+      <button class="btn-ghost" onclick="closeRename()">ANNULER</button>
+      <button class="btn-primary" onclick="doRename()">RENOMMER</button>
+    </div>
+  </div>
+</div>
+
+<!-- ══════════════════════ CONFIRM DELETE MODAL ══════════════ -->
+<div id="confirm-overlay" onclick="if(event.target===this)closeConfirm()">
+  <div class="mini-modal">
+    <h3>
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 01-2 2H8a2 2 0 01-2-2L5 6"/><path d="M10 11v6M14 11v6"/><path d="M9 6V4a1 1 0 011-1h4a1 1 0 011 1v2"/></svg>
+      Supprimer l'appareil
+    </h3>
+    <p id="confirm-msg">Supprimer cet appareil ?</p>
+    <div class="modal-actions">
+      <button class="btn-ghost" onclick="closeConfirm()">ANNULER</button>
+      <button class="btn-primary" style="background:var(--red);color:#fff" onclick="doDelete()">SUPPRIMER</button>
+    </div>
+  </div>
+</div>
+
+<!-- ══════════════════════ TOAST ══════════════════════════ -->
+<div id="toast"></div>
+
+<!-- ══════════════════════ JS ════════════════════════════ -->
+<script>
+// ── State ────────────────────────────────────────────────────────────────────
+let devices = [];
+let selectedId = null;
+let currentColor = '#FFFFFF';
+
+
+const SWATCHES = [
+  { hex: '#FF4444', label: 'Rouge'  },
+  { hex: '#FF8C00', label: 'Orange' },
+  { hex: '#FFEB3B', label: 'Jaune'  },
+  { hex: '#4CAF50', label: 'Vert'   },
+  { hex: '#2196F3', label: 'Bleu'   },
+  { hex: '#9C27B0', label: 'Violet' },
+  { hex: '#FF69B4', label: 'Rose'   },
+  { hex: '#FFFFFF', label: 'Blanc'  },
+];
+
+// ── Boot ─────────────────────────────────────────────────────────────────────
+document.addEventListener('DOMContentLoaded', () => {
+  buildPalette();
+  fetchDevices();
+  setInterval(fetchDevices, 8000);   // poll every 8 s
+});
+
+// ── API ──────────────────────────────────────────────────────────────────────
+async function api(path, body) {
+  const opts = body !== undefined
+    ? { method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify(body) }
+    : {};
+  const r = await fetch(path, opts);
+  return r.json();
+}
+
+// ── Fetch devices & backend status ───────────────────────────────────────────
+async function fetchDevices() {
+  try {
+    const data = await api('/api/devices');
+    devices = data.devices || [];
+    if (!selectedId && devices.length) selectedId = devices[0].node_id;
+
+    // Backend badge
+    const s = data.backend || {};
+    const dot  = document.getElementById('bridge-dot');
+    const txt  = document.getElementById('bridge-text');
+    if (s.bridge_ready) {
+      dot.classList.remove('warn');
+      txt.textContent = 'matter.js OK';
+    } else {
+      dot.classList.add('warn');
+      txt.textContent = s.detail || 'Backend non prêt';
+    }
+
+    renderSidebar();
+    renderControl();
+  } catch(e) {
+    console.error('fetchDevices failed', e);
+  }
+}
+
+// ── Sidebar ───────────────────────────────────────────────────────────────────
+function renderSidebar() {
+  const list = document.getElementById('device-list');
+  if (!devices.length) {
+    list.innerHTML = `<div class="empty-state">
+      <svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" style="display:block;margin:0 auto 10px;opacity:.4"><path d="M9 18h6M10 22h4M12 2a7 7 0 017 7 7 7 0 01-3.5 6.06V17H8.5v-1.94A7 7 0 015 9a7 7 0 017-7z"/></svg>
+      Aucun appareil<br>Cliquez sur + pour en ajouter un
+    </div>`;
+    return;
+  }
+  list.innerHTML = devices.map(d => {
+    const dot   = d.connected ? 'background:var(--green)' : 'background:var(--border)';
+    const stTxt = d.connected ? 'En ligne' : 'Hors ligne';
+    const stCol = d.connected ? 'color:var(--green)' : 'color:var(--w40)';
+    const icon  = d.on
+      ? `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="var(--cyan)" stroke-width="2"><circle cx="12" cy="12" r="5"/><path d="M12 1v2M12 21v2M4.22 4.22l1.42 1.42M18.36 18.36l1.42 1.42M1 12h2M21 12h2M4.22 19.78l1.42-1.42M18.36 5.64l1.42-1.42"/></svg>`
+      : `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="rgba(255,255,255,.35)" stroke-width="2"><path d="M9 18h6M10 22h4M12 2a7 7 0 017 7 7 7 0 01-3.5 6.06V17H8.5v-1.94A7 7 0 015 9a7 7 0 017-7z"/></svg>`;
+    const active = d.node_id === selectedId ? 'active' : '';
+    return `<div class="device-card ${active}" onclick="selectDevice(${d.node_id})">
+      <div class="dev-dot" style="${dot}"></div>
+      <div class="dev-info">
+        <div class="dev-name">${d.name}</div>
+        <div class="dev-status" style="${stCol}">${stTxt}</div>
+      </div>
+      <div class="dev-icon">${icon}</div>
+      <div class="card-menu-wrap" onclick="event.stopPropagation()">
+        <button class="card-menu-btn" id="menu-btn-${d.node_id}" onclick="toggleMenu(${d.node_id})" title="Options">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="5" r="1.5"/><circle cx="12" cy="12" r="1.5"/><circle cx="12" cy="19" r="1.5"/></svg>
+        </button>
+        <div class="card-popup" id="menu-popup-${d.node_id}">
+          <button class="popup-item" onclick="openRename(${d.node_id})">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 4H4a2 2 0 00-2 2v14a2 2 0 002 2h14a2 2 0 002-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 013 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
+            Renommer
+          </button>
+          <button class="popup-item danger" onclick="openConfirm(${d.node_id})">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 01-2 2H8a2 2 0 01-2-2L5 6"/><path d="M10 11v6M14 11v6"/></svg>
+            Supprimer
+          </button>
+        </div>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+function selectDevice(nid) {
+  selectedId = nid;
+  renderSidebar();
+  renderControl();
+}
+
+function getSelected() {
+  return devices.find(d => d.node_id === selectedId) || null;
+}
+
+// ── Control pane ──────────────────────────────────────────────────────────────
+function renderControl() {
+  const dev = getSelected();
+  const orb     = document.getElementById('orb');
+  const pwrBtn  = document.getElementById('power-btn');
+  const stLabel = document.getElementById('status-label');
+  const connLbl = document.getElementById('conn-label');
+  const hint    = document.getElementById('ctrl-hint');
+  const label   = document.getElementById('dev-label');
+
+  if (!dev) {
+    orb.style.background = 'var(--card)';
+    orb.style.setProperty('--orb-color','var(--cyan)');
+    orb.classList.remove('on');
+    pwrBtn.classList.remove('on');
+    stLabel.textContent = 'Aucun appareil';
+    stLabel.classList.remove('on');
+    connLbl.textContent = '';
+    label.textContent   = '';
+    hint.style.display  = 'flex';
+    return;
+  }
+
+  label.textContent = dev.name;
+  const col = dev.color || '#FFFFFF';
+  currentColor = col;
+  const br = dev.brightness || 100;
+  const ct = dev.color_temp || 262;
+  document.getElementById('br-slider').value = br;
+  document.getElementById('ct-slider').value  = ct;
+  document.getElementById('br-val').textContent = br + '%';
+  document.getElementById('ct-val').textContent  = Math.round(1_000_000 / ct) + ' K';
+
+  orb.style.setProperty('--orb-color', col);
+  if (dev.on) {
+    orb.style.background = col;
+    orb.classList.add('on');
+    pwrBtn.classList.add('on');
+    stLabel.textContent = 'ALLUMÉE';
+    stLabel.classList.add('on');
+  } else {
+    orb.style.background = 'var(--card)';
+    orb.classList.remove('on');
+    pwrBtn.classList.remove('on');
+    stLabel.textContent = 'ÉTEINTE';
+    stLabel.classList.remove('on');
+  }
+  connLbl.textContent = dev.connected ? '● EN LIGNE' : '● HORS LIGNE';
+  connLbl.style.color = dev.connected ? 'var(--green)' : 'var(--red)';
+  hint.style.display  = dev.connected ? 'none' : 'flex';
+
+  // Highlight active swatch
+  document.querySelectorAll('.swatch').forEach(s => {
+    s.classList.toggle('selected', s.dataset.hex === col);
+    s.style.setProperty('--swatch-color', s.dataset.hex);
+  });
+}
+
+// ── Power ──────────────────────────────────────────────────────────────────────
+async function togglePower() {
+  const dev = getSelected();
+  if (!dev) { toast('Aucun appareil sélectionné', true); return; }
+  const next = !dev.on;
+  dev.on = next;   // optimistic
+  renderControl();
+  try {
+    const r = await api('/api/power', { node_id: dev.node_id, on: next });
+    if (!r.ok) { dev.on = !next; renderControl(); toast(r.error, true); }
+  } catch(e) { dev.on = !next; renderControl(); toast('Erreur réseau', true); }
+}
+
+// ── Brightness ────────────────────────────────────────────────────────────────
+let brTimer = null;
+function onBrightness(v) {
+  const dev = getSelected();
+  if (!dev) return;
+  dev.brightness = parseInt(v);
+  document.getElementById('br-val').textContent = v + '%';
+  clearTimeout(brTimer);
+  brTimer = setTimeout(async () => {
+    const r = await api('/api/brightness', { node_id: dev.node_id, value: dev.brightness });
+    if (!r.ok) toast(r.error, true);
+  }, 300);
+}
+
+// ── Color temperature ─────────────────────────────────────────────────────────
+let ctTimer = null;
+function onColorTemp(v) {
+  const dev = getSelected();
+  if (!dev) return;
+  dev.color_temp = parseInt(v);
+  document.getElementById('ct-val').textContent = Math.round(1_000_000 / parseInt(v)) + ' K';
+  clearTimeout(ctTimer);
+  ctTimer = setTimeout(async () => {
+    const r = await api('/api/color_temp', { node_id: dev.node_id, mireds: dev.color_temp });
+    if (!r.ok) toast(r.error, true);
+  }, 300);
+}
+
+// ── Color ─────────────────────────────────────────────────────────────────────
+async function setColor(hex) {
+  const dev = getSelected();
+  if (!dev) { toast('Aucun appareil sélectionné', true); return; }
+  dev.color = hex;
+  dev.on    = true;
+  currentColor = hex;
+  renderControl();
+  const r = await api('/api/color', { node_id: dev.node_id, color: hex });
+  if (!r.ok) toast(r.error, true);
+}
+
+function buildPalette() {
+  const wrap = document.getElementById('palette');
+  wrap.innerHTML = SWATCHES.map(s => `
+    <div class="swatch-wrap">
+      <div class="swatch" data-hex="${s.hex}"
+           style="background:${s.hex};--swatch-color:${s.hex}"
+           onclick="setColor('${s.hex}')" title="${s.label}">
+      </div>
+      <span class="swatch-label">${s.label}</span>
+    </div>`).join('');
+}
+
+// ── Tabs ──────────────────────────────────────────────────────────────────────
+function setTab(name, btn) {
+  document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+  document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
+  btn.classList.add('active');
+  document.getElementById('view-' + name).classList.add('active');
+  if (name === 'schedule') fetchSchedule();
+}
+
+// ── Modal ─────────────────────────────────────────────────────────────────────
+function openModal() {
+  document.getElementById('f-name').value = '';
+  document.getElementById('f-code').value = '';
+  document.getElementById('modal-status').textContent = '';
+  document.getElementById('modal-status').style.color = '';
+  document.getElementById('pair-btn').disabled = false;
+  document.getElementById('modal-overlay').classList.add('open');
+  document.getElementById('f-name').focus();
+}
+
+function closeModal() {
+  document.getElementById('modal-overlay').classList.remove('open');
+}
+
+
+async function doPair() {
+  const name = document.getElementById('f-name').value.trim();
+  const code = document.getElementById('f-code').value.trim();
+  const st   = document.getElementById('modal-status');
+  const btn  = document.getElementById('pair-btn');
+  if (!name) { st.textContent = 'Entrez un nom.';   st.style.color = 'var(--red)'; return; }
+  if (!code) { st.textContent = 'Entrez le code.';  st.style.color = 'var(--red)'; return; }
+
+  btn.disabled = true;
+  st.innerHTML = '<span class="spinner"></span> Appairage en cours…';
+  st.style.color = 'var(--cyan)';
+
+  try {
+    const r = await api('/api/commission', { name, pairing_code: code });
+    if (r.ok) {
+      st.textContent = '✓ ' + r.message;
+      st.style.color = 'var(--green)';
+      await fetchDevices();
+      selectedId = r.node_id;
+      renderSidebar(); renderControl();
+      setTimeout(closeModal, 1500);
+    } else {
+      st.textContent = r.error;
+      st.style.color = 'var(--red)';
+      btn.disabled = false;
+    }
+  } catch(e) {
+    st.textContent = 'Erreur réseau.';
+    st.style.color = 'var(--red)';
+    btn.disabled = false;
+  }
+}
+
+// ── Dot menu ─────────────────────────────────────────────────────────────────
+let _openMenuId = null;
+
+function toggleMenu(nid) {
+  const popup = document.getElementById(`menu-popup-${nid}`);
+  const btn   = document.getElementById(`menu-btn-${nid}`);
+  if (_openMenuId !== null && _openMenuId !== nid) closeAllMenus();
+  const isOpen = popup.classList.contains('open');
+  closeAllMenus();
+  if (!isOpen) {
+    popup.classList.add('open');
+    btn.classList.add('open');
+    _openMenuId = nid;
+  }
+}
+
+function closeAllMenus() {
+  document.querySelectorAll('.card-popup.open').forEach(p => p.classList.remove('open'));
+  document.querySelectorAll('.card-menu-btn.open').forEach(b => b.classList.remove('open'));
+  _openMenuId = null;
+}
+
+document.addEventListener('click', e => {
+  if (_openMenuId !== null && !e.target.closest('.card-menu-wrap')) closeAllMenus();
+});
+
+// ── Rename ────────────────────────────────────────────────────────────────────
+let _renameId = null;
+
+function openRename(nid) {
+  closeAllMenus();
+  _renameId = nid;
+  const dev = devices.find(d => d.node_id === nid);
+  const inp = document.getElementById('rename-input');
+  inp.value = dev ? dev.name : '';
+  document.getElementById('rename-overlay').classList.add('open');
+  setTimeout(() => { inp.focus(); inp.select(); }, 50);
+}
+
+function closeRename() {
+  document.getElementById('rename-overlay').classList.remove('open');
+  _renameId = null;
+}
+
+async function doRename() {
+  const name = document.getElementById('rename-input').value.trim();
+  if (!name) return;
+  const nid = _renameId;   // capture before closeRename() clears it
+  closeRename();
+  try {
+    const r = await api('/api/rename', { node_id: nid, name });
+    if (r.ok) {
+      await fetchDevices();
+      toast(`Renommé en « ${name} »`);
+    } else { toast(r.error, true); }
+  } catch { toast('Erreur réseau', true); }
+}
+
+// ── Delete ────────────────────────────────────────────────────────────────────
+let _deleteId = null;
+
+function openConfirm(nid) {
+  closeAllMenus();
+  _deleteId = nid;
+  const dev = devices.find(d => d.node_id === nid);
+  document.getElementById('confirm-msg').textContent =
+    `Supprimer « ${dev ? dev.name : 'cet appareil'} » ? Cette action est irréversible.`;
+  document.getElementById('confirm-overlay').classList.add('open');
+}
+
+function closeConfirm() {
+  document.getElementById('confirm-overlay').classList.remove('open');
+  _deleteId = null;
+}
+
+async function doDelete() {
+  const nid = _deleteId;
+  closeConfirm();
+  if (nid === null) return;
+  try {
+    const r = await api('/api/delete', { node_id: nid });
+    if (r.ok) {
+      if (selectedId === nid) selectedId = null;
+      await fetchDevices();
+      toast('Appareil supprimé');
+    } else { toast(r.error, true); }
+  } catch { toast('Erreur réseau', true); }
+}
+
+// ── Toast ─────────────────────────────────────────────────────────────────────
+let toastTimer = null;
+function toast(msg, isError = false) {
+  const el = document.getElementById('toast');
+  el.textContent = msg;
+  el.className   = 'show' + (isError ? ' error' : '');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => { el.className = ''; }, 3500);
+}
+
+// ── Schedule ──────────────────────────────────────────────────────────────────
+let _schedule = null;
+let _dirty    = false;
+
+/** Convert Mireds (154–370) to an approximate warm/cool color string. */
+function miredsToColor(m) {
+  // Three anchor points: cool 154 → #B8D4FF, neutral 262 → #FFF5E0, warm 370 → #FFB347
+  const cool = [184, 212, 255];
+  const mid  = [255, 245, 224];
+  const warm = [255, 179,  71];
+  let r, g, b;
+  if (m <= 262) {
+    const t = (m - 154) / (262 - 154);
+    r = Math.round(cool[0] + t * (mid[0] - cool[0]));
+    g = Math.round(cool[1] + t * (mid[1] - cool[1]));
+    b = Math.round(cool[2] + t * (mid[2] - cool[2]));
+  } else {
+    const t = (m - 262) / (370 - 262);
+    r = Math.round(mid[0] + t * (warm[0] - mid[0]));
+    g = Math.round(mid[1] + t * (warm[1] - mid[1]));
+    b = Math.round(mid[2] + t * (warm[2] - mid[2]));
+  }
+  return `rgb(${r},${g},${b})`;
+}
+
+function _toMin(t) {
+  const [h, m] = t.split(':').map(Number);
+  return h * 60 + m;
+}
+
+async function fetchSchedule() {
+  try {
+    const data = await api('/api/schedule');
+    _schedule  = data.schedule;
+    _dirty     = false;
+    renderScheduleView();
+  } catch(e) {
+    console.error('fetchSchedule failed', e);
+  }
+}
+
+function renderScheduleView() {
+  if (!_schedule) return;
+  document.getElementById('sched-enabled').checked = !!_schedule.enabled;
+  document.getElementById('opt-startup').checked   = !!_schedule.apply_on_startup;
+  document.getElementById('opt-shutdown').checked  = !!_schedule.turn_off_on_shutdown;
+  renderWaypoints(_schedule.waypoints || []);
+  renderTimeline(_schedule.waypoints  || []);
+  refreshStartupBtn();
+}
+
+async function refreshStartupBtn() {
+  try {
+    const data  = await api('/api/startup_status');
+    const btn   = document.getElementById('startup-btn');
+    const label = document.getElementById('startup-btn-label');
+    if (data.installed) {
+      btn.classList.add('installed');
+      label.textContent = '✓ Démarrage automatique installé — cliquer pour désinstaller';
+    } else {
+      btn.classList.remove('installed');
+      label.textContent = 'Installer le démarrage automatique Windows';
+    }
+  } catch {}
+}
+
+function renderWaypoints(waypoints) {
+  const list = document.getElementById('waypoints-list');
+  list.innerHTML = waypoints.map((wp, i) => {
+    const col = miredsToColor(wp.color_temp);
+    const k   = Math.round(1_000_000 / wp.color_temp);
+    return `
+    <div class="wp-card" id="wp-${i}">
+      <div class="wp-time">
+        <input type="time" value="${wp.time}" onchange="onWpTime(${i}, this.value)" title="Heure"/>
+      </div>
+      <div class="wp-field">
+        <label>
+          <span class="wp-ct-dot" id="wp-ct-dot-${i}" style="background:${col}"></span>
+          TEMP · <span id="wp-ct-val-${i}">${k} K</span>
+        </label>
+        <input type="range" min="154" max="370" value="${wp.color_temp}" oninput="onWpCt(${i}, this.value)"/>
+      </div>
+      <div class="wp-field">
+        <label>LUMINOSITÉ · <span id="wp-br-val-${i}">${wp.brightness}%</span></label>
+        <input type="range" min="1" max="100" value="${wp.brightness}" oninput="onWpBr(${i}, this.value)"/>
+      </div>
+      <button class="wp-del" onclick="removeWaypoint(${i})" title="Supprimer">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <polyline points="3 6 5 6 21 6"/>
+          <path d="M19 6l-1 14a2 2 0 01-2 2H8a2 2 0 01-2-2L5 6"/>
+          <path d="M10 11v6M14 11v6"/>
+        </svg>
+      </button>
+    </div>`;
+  }).join('');
+}
+
+function renderTimeline(waypoints) {
+  const bar     = document.getElementById('timeline-bar');
+  const grad    = document.getElementById('timeline-gradient');
+  const nowLine = document.getElementById('timeline-now');
+
+  // Remove existing waypoint dots
+  bar.querySelectorAll('.timeline-dot').forEach(d => d.remove());
+
+  if (waypoints.length) {
+    const sorted = [...waypoints]
+      .map(wp => ({ ...wp, min: _toMin(wp.time) }))
+      .sort((a, b) => a.min - b.min);
+
+    const stops = sorted.map(wp => {
+      const pct = (wp.min / 1440 * 100).toFixed(1);
+      return `${miredsToColor(wp.color_temp)} ${pct}%`;
+    });
+    grad.style.background = `linear-gradient(to right, ${stops.join(', ')})`;
+
+    sorted.forEach(wp => {
+      const dot       = document.createElement('div');
+      dot.className   = 'timeline-dot';
+      dot.style.left  = (wp.min / 1440 * 100).toFixed(2) + '%';
+      dot.style.background = miredsToColor(wp.color_temp);
+      bar.appendChild(dot);
+    });
+  } else {
+    grad.style.background = 'transparent';
+  }
+
+  // Current-time needle
+  const now = new Date();
+  nowLine.style.left = ((now.getHours() * 60 + now.getMinutes()) / 1440 * 100).toFixed(2) + '%';
+}
+
+// Update timeline needle every minute
+setInterval(() => {
+  if (_schedule) renderTimeline(_schedule.waypoints || []);
+}, 60_000);
+
+function onWpTime(i, val) {
+  if (!_schedule) return;
+  _schedule.waypoints[i].time = val;
+  // Re-sort so cards stay in chronological order
+  _schedule.waypoints.sort((a, b) => _toMin(a.time) - _toMin(b.time));
+  renderWaypoints(_schedule.waypoints);
+  renderTimeline(_schedule.waypoints);
+  markDirty();
+}
+
+function onWpCt(i, val) {
+  if (!_schedule) return;
+  _schedule.waypoints[i].color_temp = parseInt(val);
+  const col = miredsToColor(parseInt(val));
+  const k   = Math.round(1_000_000 / parseInt(val));
+  const dot = document.getElementById(`wp-ct-dot-${i}`);
+  const lbl = document.getElementById(`wp-ct-val-${i}`);
+  if (dot) dot.style.background = col;
+  if (lbl) lbl.textContent = k + ' K';
+  renderTimeline(_schedule.waypoints);
+  markDirty();
+}
+
+function onWpBr(i, val) {
+  if (!_schedule) return;
+  _schedule.waypoints[i].brightness = parseInt(val);
+  const lbl = document.getElementById(`wp-br-val-${i}`);
+  if (lbl) lbl.textContent = parseInt(val) + '%';
+  markDirty();
+}
+
+function addWaypoint() {
+  if (!_schedule) return;
+  _schedule.waypoints.push({ time: '12:00', color_temp: 262, brightness: 80 });
+  _schedule.waypoints.sort((a, b) => _toMin(a.time) - _toMin(b.time));
+  renderWaypoints(_schedule.waypoints);
+  renderTimeline(_schedule.waypoints);
+  markDirty();
+}
+
+function removeWaypoint(i) {
+  if (!_schedule) return;
+  _schedule.waypoints.splice(i, 1);
+  renderWaypoints(_schedule.waypoints);
+  renderTimeline(_schedule.waypoints);
+  markDirty();
+}
+
+function onSchedEnabledChange() {
+  if (!_schedule) return;
+  _schedule.enabled = document.getElementById('sched-enabled').checked;
+  markDirty();
+}
+
+function markDirty() {
+  _dirty = true;
+  if (!_schedule) return;
+  _schedule.apply_on_startup      = document.getElementById('opt-startup').checked;
+  _schedule.turn_off_on_shutdown  = document.getElementById('opt-shutdown').checked;
+}
+
+async function saveSchedule() {
+  if (!_schedule) return;
+  // Sync all DOM values before posting
+  _schedule.enabled              = document.getElementById('sched-enabled').checked;
+  _schedule.apply_on_startup     = document.getElementById('opt-startup').checked;
+  _schedule.turn_off_on_shutdown = document.getElementById('opt-shutdown').checked;
+  try {
+    const r = await api('/api/schedule', { schedule: _schedule });
+    if (r.ok) { _dirty = false; toast('Programme enregistré'); }
+    else        toast(r.error, true);
+  } catch { toast('Erreur réseau', true); }
+}
+
+async function toggleStartup() {
+  const btn         = document.getElementById('startup-btn');
+  const isInstalled = btn.classList.contains('installed');
+  try {
+    const r = await api(isInstalled ? '/api/uninstall_startup' : '/api/install_startup', {});
+    if (r.ok) { toast(r.message); await refreshStartupBtn(); }
+    else       toast(r.error, true);
+  } catch { toast('Erreur réseau', true); }
+}
+</script>
+</body>
+</html>

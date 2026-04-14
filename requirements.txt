@@ -1,0 +1,4 @@
+flask
+zeroconf
+pystray
+Pillow
